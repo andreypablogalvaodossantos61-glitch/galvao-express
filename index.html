@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Galvão Express — Controle financeiro diário de ganhos, gastos, valores a receber, parcela e manutenção da moto." />
+  <meta name="theme-color" content="#f5df00" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Galvão Express" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./css/styles.css" />
+  <title>Galvão Express — Controle Financeiro</title>
+</head>
+<body>
+  <div class="app-shell">
+
+    <!-- HEADER CENTRALIZADO -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-hero">
+          <img src="./icons/logo-galvao.png" alt="Galvão Express — Sua empresa em 2 rodas" class="brand-logo" />
+        </div>
+        <h1 id="brand-title" class="sr-only">Galvão Express</h1>
+        <p class="brand-sub" id="header-date">Carregando...</p>
+      </div>
+
+      <div class="header-actions">
+        <button id="sync-status-btn" type="button" class="sync-pill" title="Configurar sincronização PC + Celular">
+          <span class="sync-dot"></span>
+          <span id="sync-status-text">Local</span>
+        </button>
+        <button id="btn-install" type="button" class="icon-btn hidden" title="Instalar no celular ou PC">
+          📲 Instalar
+        </button>
+        <button id="btn-theme" type="button" class="icon-btn" title="Alternar modo dia e noite">
+          🌙 Noite
+        </button>
+        <button id="btn-whatsapp" type="button" class="icon-btn" title="Copiar fechamento do dia para o WhatsApp">
+          💬 WhatsApp
+        </button>
+        <button id="btn-settings" type="button" class="icon-btn" title="Ajustar meta diária e reserva da moto">
+          ⚙ Meta
+        </button>
+      </div>
+    </header>
+
+    <!-- QUICK LAUNCH CTA -->
+    <section class="quick-actions" aria-label="Lançamento rápido">
+      <button id="btn-open-income" type="button" class="btn-cta gain">
+        <span aria-hidden="true">＋</span> Lançar Ganho
+      </button>
+      <button id="btn-open-expense" type="button" class="btn-cta expense">
+        <span aria-hidden="true">－</span> Lançar Gasto
+      </button>
+    </section>
+
+    <!-- NAVIGATION TABS -->
+    <nav class="nav-tabs" aria-label="Menu principal">
+      <button type="button" data-tab="hoje" class="tab-btn active">Hoje</button>
+      <button type="button" data-tab="receber" class="tab-btn">
+        A Receber <span id="badge-receber" class="tab-badge hidden">0</span>
+      </button>
+      <button type="button" data-tab="resumo" class="tab-btn">Resumo</button>
+      <button type="button" data-tab="moto" class="tab-btn">
+        Moto &amp; Óleo <span id="badge-moto" class="tab-badge hidden">!</span>
+      </button>
+      <button type="button" data-tab="nuvem" class="tab-btn">Nuvem &amp; Backup</button>
+    </nav>
+
+    <!-- ================= TAB: HOJE ================= -->
+    <main id="tab-hoje" class="stack">
+      <div class="grid-2">
+        <!-- Left column: Main Profit + Goal -->
+        <section class="card">
+          <div class="hero-top">
+            <div>
+              <p class="kicker">Livre no bolso hoje (Lucro Real)</p>
+              <p id="kpi-net" class="hero-value num">R$ 0,00</p>
+              <p class="hero-sub">Já descontando gastos, parcela da moto e reserva de manutenção</p>
+            </div>
+            <span id="goal-pill" class="goal-pill num">Meta: R$ 150,00</span>
+          </div>
+
+          <div class="progress-wrap">
+            <div class="progress-meta">
+              <span id="goal-status">Faltam R$ 150,00 para bater a meta</span>
+              <strong id="goal-pct" class="num">0%</strong>
+            </div>
+            <div class="progress-track">
+              <div id="goal-bar" class="progress-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <div class="hero-metrics">
+            <div>
+              <p class="metric-label">Entrou (Bruto)</p>
+              <p id="kpi-in" class="metric-val num c-green">R$ 0,00</p>
+            </div>
+            <div>
+              <p class="metric-label">Gastos do dia</p>
+              <p id="kpi-out" class="metric-val num c-red">R$ 0,00</p>
+            </div>
+            <div>
+              <p class="metric-label">Parcela (dia)</p>
+              <p id="kpi-installment" class="metric-val num c-blue">R$ 0,00</p>
+            </div>
+            <div>
+              <p id="kpi-reserve-label" class="metric-label">Reserva (12%)</p>
+              <p id="kpi-reserve" class="metric-val num c-amber">R$ 0,00</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right column: Payment breakdown + Cofrinho da Parcela + Pending Receivables -->
+        <div class="stack">
+          <section class="card">
+            <div class="section-head" style="margin-bottom: 10px;">
+              <h2 class="section-title">Onde está o dinheiro de hoje</h2>
+              <span class="c-muted" style="font-size: 12px;">Entradas recebidas</span>
+            </div>
+            <div class="grid-3">
+              <div class="pay-tile">
+                <p class="label">Pix</p>
+                <p id="pay-pix" class="val num">R$ 0,00</p>
+              </div>
+              <div class="pay-tile">
+                <p class="label">Dinheiro</p>
+                <p id="pay-cash" class="val num">R$ 0,00</p>
+              </div>
+              <div class="pay-tile">
+                <p class="label">App 99</p>
+                <p id="pay-99" class="val num">R$ 0,00</p>
+              </div>
+            </div>
+          </section>
+
+          <section id="installment-card" class="card">
+            <div class="section-head" style="margin-bottom: 6px;">
+              <div>
+                <h2 class="section-title">Parcela da Moto (Mês)</h2>
+                <p id="inst-sub" class="hero-sub">Vence dia 10 • R$ 37,50 por dia trabalhado</p>
+              </div>
+              <span id="inst-badge" class="badge pending num">0%</span>
+            </div>
+            <div class="progress-wrap" style="margin: 10px 0;">
+              <div class="progress-meta">
+                <span id="inst-saved-text" class="num">Separado: R$ 0,00 de R$ 900,00</span>
+                <strong id="inst-left-text" class="num">Faltam R$ 900,00</strong>
+              </div>
+              <div class="progress-track">
+                <div id="inst-bar" class="progress-fill" style="width: 0%; background: var(--blue);"></div>
+              </div>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span id="inst-days-info" class="c-muted" style="font-size:12px;">0 dias trabalhados no mês</span>
+              <button id="btn-toggle-inst-paid" type="button" class="btn-secondary" style="padding:7px 12px; font-size:12px;">
+                ✓ Marcar parcela paga
+              </button>
+            </div>
+          </section>
+
+          <div id="hoje-pending-banner" class="alert-banner hidden">
+            <div>
+              <div style="font-size: 13px;">Clientes particulares a receber:</div>
+              <strong id="hoje-pending-text" class="num" style="font-size: 16px;">R$ 0,00</strong>
+            </div>
+            <button id="btn-go-receber" type="button" class="btn-secondary" style="font-size: 12px;">
+              Ver lista →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Today's Transactions -->
+      <section class="card">
+        <div class="section-head">
+          <h2 class="section-title">Lançamentos de Hoje</h2>
+          <div class="pill-group" role="group" aria-label="Filtrar lançamentos">
+            <button type="button" data-filter="all" class="filter-pill active">Todos</button>
+            <button type="button" data-filter="in" class="filter-pill">Ganhos</button>
+            <button type="button" data-filter="out" class="filter-pill">Gastos</button>
+          </div>
+        </div>
+        <div id="tx-list" class="tx-list"></div>
+      </section>
+    </main>
+
+    <!-- ================= TAB: A RECEBER ================= -->
+    <section id="tab-receber" class="stack hidden">
+      <div class="card">
+        <div class="hero-top">
+          <div>
+            <p class="kicker">Corridas e entregas a receber</p>
+            <p id="rec-total-pending" class="hero-value num c-blue">R$ 0,00</p>
+            <p class="hero-sub">Clientes particulares que combinaram de pagar depois. Quando pagarem, toque em "Recebi".</p>
+          </div>
+          <button id="btn-new-receivable" type="button" class="btn-primary">+ Anotar A Receber</button>
+        </div>
+      </div>
+
+      <section class="card">
+        <div class="section-head">
+          <h2 class="section-title">Pendentes de Pagamento</h2>
+        </div>
+        <div id="rec-pending-list" class="stack"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <h2 class="section-title">Já Recebidos Recentemente</h2>
+        </div>
+        <div id="rec-paid-list" class="stack"></div>
+      </section>
+    </section>
+
+    <!-- ================= TAB: RESUMO ================= -->
+    <section id="tab-resumo" class="stack hidden">
+      <div class="card">
+        <div class="section-head" style="margin-bottom: 14px;">
+          <h2 class="section-title">Visão Geral</h2>
+          <div class="pill-group">
+            <button type="button" data-period="7d" class="filter-pill period-btn active">Últimos 7 dias</button>
+            <button type="button" data-period="month" class="filter-pill period-btn">Mês Atual</button>
+          </div>
+        </div>
+
+        <div class="grid-3" style="margin-bottom: 12px;">
+          <div class="pay-tile">
+            <p class="label">Total Bruto</p>
+            <p id="sum-in" class="val num c-green">R$ 0,00</p>
+          </div>
+          <div class="pay-tile">
+            <p class="label">Total Gastos</p>
+            <p id="sum-out" class="val num c-red">R$ 0,00</p>
+          </div>
+          <div class="pay-tile">
+            <p class="label">Lucro Livre</p>
+            <p id="sum-net" class="val num">R$ 0,00</p>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="pay-tile">
+            <p class="label">Separado p/ Parcela</p>
+            <p id="sum-installment" class="val num c-blue">R$ 0,00</p>
+          </div>
+          <div class="pay-tile">
+            <p class="label">Reserva Manutenção</p>
+            <p id="sum-reserve" class="val num c-amber">R$ 0,00</p>
+          </div>
+          <div class="pay-tile">
+            <p class="label">Média livre / dia</p>
+            <p id="sum-avg" class="val num">R$ 0,00</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <section class="card">
+          <div class="section-head">
+            <h2 class="section-title">Últimos 7 dias (Ganhos x Gastos)</h2>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <span class="c-green">■ Ganhos</span>
+              <span class="c-red">■ Gastos</span>
+            </div>
+          </div>
+          <div class="chart-scroll">
+            <div id="week-chart" class="bar-chart"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="section-head">
+            <h2 class="section-title">Para onde foi o dinheiro</h2>
+          </div>
+          <div id="expense-breakdown"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ================= TAB: MOTO & ÓLEO ================= -->
+    <section id="tab-moto" class="stack hidden">
+      <div class="card">
+        <div class="hero-top">
+          <div>
+            <h2 class="section-title">Quilometragem da Moto Própria</h2>
+            <p class="hero-sub" style="margin-top:4px;">Atualize no fim do expediente para o app avisar antes da troca de óleo ou revisão.</p>
+          </div>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px;">
+          <input id="odo-input" type="number" min="0" step="10" class="input num" style="width:140px; font-weight:800;" aria-label="Quilometragem atual" />
+          <span class="c-muted" style="font-size:13px; font-weight:700;">km</span>
+          <button id="odo-plus-50" type="button" class="btn-secondary" style="padding:9px 12px; font-size:13px;">+50 km</button>
+          <button id="odo-plus-100" type="button" class="btn-secondary" style="padding:9px 12px; font-size:13px;">+100 km</button>
+          <button id="odo-save" type="button" class="btn-primary" style="padding:10px 16px; font-size:13px;">Salvar KM</button>
+        </div>
+      </div>
+
+      <div id="maint-list" class="grid-auto"></div>
+    </section>
+
+    <!-- ================= TAB: NUVEM & BACKUP ================= -->
+    <section id="tab-nuvem" class="stack hidden">
+      <!-- Cloud Sync Panel -->
+      <section class="card stack">
+        <div>
+          <h2 class="section-title">Sincronizar Celular + PC em Tempo Real</h2>
+          <p class="hero-sub" style="margin-top:4px;">
+            Conecte seu projeto gratuito do Supabase para que tudo que o seu pai lançar na rua apareça na hora no computador (e vice-versa).
+          </p>
+        </div>
+
+        <!-- State A: Supabase keys not configured -->
+        <div id="cloud-setup-box" class="stack">
+          <div class="info-box">
+            <strong>Passo único (gratuito):</strong> Crie um projeto no <strong>supabase.com</strong>, rode o arquivo <code>supabase/schema.sql</code> no SQL Editor e cole abaixo a <strong>Project URL</strong> e a <strong>Anon Key</strong> (ou preencha no arquivo <code>js/config.js</code> antes de publicar).
+          </div>
+          <form id="cloud-creds-form" class="stack" style="gap:10px;">
+            <div class="field" style="margin-bottom:0;">
+              <label for="supa-url">Supabase Project URL</label>
+              <input id="supa-url" type="url" class="input" placeholder="https://seu-projeto.supabase.co" required />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="supa-key">Supabase Anon Public Key</label>
+              <input id="supa-key" type="text" class="input" placeholder="eyJhbGciOiJIUzI1NiIs..." required />
+            </div>
+            <div>
+              <button type="submit" class="btn-primary">Salvar conexão da nuvem</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- State B: Configured, needs login -->
+        <div id="cloud-auth-box" class="stack hidden">
+          <div class="info-box">
+            <strong>Nuvem conectada!</strong> Entre com o mesmo e-mail e senha no celular do seu pai e no computador para sincronizar o caixa automaticamente.
+          </div>
+          <form id="cloud-login-form" class="stack" style="gap:10px; max-width:420px;">
+            <div class="field" style="margin-bottom:0;">
+              <label for="auth-email">E-mail</label>
+              <input id="auth-email" type="email" class="input" placeholder="familia@email.com" required />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="auth-pass">Senha (mínimo 6 caracteres)</label>
+              <input id="auth-pass" type="password" minlength="6" class="input" placeholder="••••••" required />
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button type="submit" id="btn-login" class="btn-primary">Entrar</button>
+              <button type="button" id="btn-signup" class="btn-secondary">Criar conta nova</button>
+              <button type="button" id="btn-change-creds" class="btn-secondary">Trocar servidor</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- State C: Logged in -->
+        <div id="cloud-connected-box" class="stack hidden">
+          <div class="info-box">
+            <strong>Sincronização ativa:</strong> conectado como <strong id="cloud-user-email"></strong>.
+            Qualquer lançamento feito no celular aparece no PC em segundos. Se ficar sem sinal na rua, fica salvo e envia assim que a internet voltar.
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button type="button" id="btn-sync-now" class="btn-primary">↻ Sincronizar agora</button>
+            <button type="button" id="btn-logout" class="btn-secondary">Sair da conta</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Backup & Planilha -->
+      <section class="card stack">
+        <div>
+          <h2 class="section-title">Planilha e Backup Local</h2>
+          <p class="hero-sub" style="margin-top:4px;">Exporte seus lançamentos para o Excel/Google Planilhas ou limpe os dados de exemplo para começar a usar de verdade.</p>
+        </div>
+
+        <div class="grid-auto">
+          <button id="btn-export-csv" type="button" class="btn-secondary" style="text-align:left; padding:14px;">
+            <div style="font-size:14px; font-weight:800;">📊 Baixar Planilha (CSV)</div>
+            <div class="c-muted" style="font-size:12px; font-weight:500; margin-top:2px;">Abre direto no Excel ou Google Planilhas</div>
+          </button>
+
+          <button id="btn-export-json" type="button" class="btn-secondary" style="text-align:left; padding:14px;">
+            <div style="font-size:14px; font-weight:800;">💾 Salvar Cópia de Segurança</div>
+            <div class="c-muted" style="font-size:12px; font-weight:500; margin-top:2px;">Baixa um arquivo .json com tudo</div>
+          </button>
+
+          <button id="btn-clear-all" type="button" class="btn-secondary" style="text-align:left; padding:14px;">
+            <div class="c-red" style="font-size:14px; font-weight:800;">🧹 Zerar e Começar do Zero</div>
+            <div class="c-muted" style="font-size:12px; font-weight:500; margin-top:2px;">Remove os lançamentos de exemplo</div>
+          </button>
+
+          <button id="btn-restore-demo" type="button" class="btn-secondary" style="text-align:left; padding:14px;">
+            <div style="font-size:14px; font-weight:800;">↺ Carregar Exemplo SP</div>
+            <div class="c-muted" style="font-size:12px; font-weight:500; margin-top:2px;">Preenche 7 dias de exemplo para testes</div>
+          </button>
+        </div>
+      </section>
+    </section>
+
+  </div>
+
+  <!-- ================= MODAL: LANÇAR GANHO / GASTO ================= -->
+  <div id="tx-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tx-modal-title">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="tx-modal-title">Lançar Ganho</h3>
+        <button id="close-tx-modal" type="button" class="close-btn" aria-label="Fechar">✕</button>
+      </div>
+
+      <!-- Segmented toggle shown only for Income -->
+      <div id="income-mode-toggle" class="segmented">
+        <button type="button" data-mode="now" class="seg-btn active">Recebi na hora</button>
+        <button type="button" data-mode="later" class="seg-btn">Vai pagar depois</button>
+      </div>
+
+      <form id="tx-form">
+        <input type="hidden" id="tx-type" value="in" />
+        <input type="hidden" id="tx-income-mode" value="now" />
+
+        <div class="field">
+          <label for="tx-amount">Valor (R$)</label>
+          <div class="money-wrap">
+            <span class="money-prefix">R$</span>
+            <input id="tx-amount" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0,00" class="input input-big num" />
+          </div>
+          <div id="quick-amounts" class="chip-row" style="margin-top:6px;"></div>
+        </div>
+
+        <!-- Client name field (only when "Vai pagar depois") -->
+        <div id="client-fields" class="hidden">
+          <div class="field">
+            <label for="tx-client">Nome do cliente / empresa</label>
+            <input id="tx-client" type="text" maxlength="60" placeholder="Ex: Oficina do João / Dona Maria" class="input" />
+          </div>
+          <div class="field">
+            <label for="tx-due-date">Previsão de pagamento (opcional)</label>
+            <input id="tx-due-date" type="date" class="input" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Categoria</label>
+          <div id="category-chips" class="chip-grid"></div>
+        </div>
+
+        <!-- Payment method (hidden when "Vai pagar depois") -->
+        <div id="method-field" class="field">
+          <label>Forma de pagamento</label>
+          <div id="method-chips" class="grid-3"></div>
+        </div>
+
+        <div class="field">
+          <label for="tx-note">Observação (opcional)</label>
+          <input id="tx-note" type="text" maxlength="80" placeholder="Ex: Manhã Paulista / Posto Shell / Marmitex" class="input" />
+        </div>
+
+        <button id="tx-submit-btn" type="submit" class="btn-cta gain" style="width:100%;">
+          Salvar Ganho
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: CONFIGURAÇÕES ================= -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="settings-title">Configurar Meta e Moto</h3>
+        <button id="close-settings-modal" type="button" class="close-btn" aria-label="Fechar">✕</button>
+      </div>
+      <form id="settings-form">
+        <div class="field">
+          <label for="cfg-name">Nome no topo (opcional)</label>
+          <input id="cfg-name" type="text" maxlength="32" class="input" placeholder="MotoCaixa SP" />
+        </div>
+        <div class="field">
+          <label for="cfg-goal">Meta de lucro livre por dia (R$)</label>
+          <input id="cfg-goal" type="number" min="10" step="10" required class="input num" style="font-weight:800;" />
+        </div>
+        <div class="field">
+          <label for="cfg-installment">Parcela mensal da moto (R$ — coloque 0 quando quitar)</label>
+          <input id="cfg-installment" type="number" min="0" step="10" required class="input num" style="font-weight:800;" />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div class="field">
+            <label for="cfg-workdays">Dias trabalhados / mês</label>
+            <input id="cfg-workdays" type="number" min="1" max="31" step="1" required class="input num" style="font-weight:800;" />
+          </div>
+          <div class="field">
+            <label for="cfg-dueday">Dia do vencimento</label>
+            <input id="cfg-dueday" type="number" min="1" max="31" step="1" required class="input num" style="font-weight:800;" />
+          </div>
+        </div>
+        <p id="cfg-installment-preview" class="hero-sub" style="margin:-6px 0 12px;"></p>
+        <div class="field">
+          <label for="cfg-reserve">Reserva manutenção da moto (% do bruto)</label>
+          <input id="cfg-reserve" type="number" min="0" max="40" step="1" required class="input num" style="font-weight:800;" />
+          <p class="hero-sub" style="margin-top:2px;">Recomendado: 10% a 15% para óleo, pneu, relação, freio e documentos.</p>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%;">Salvar Configurações</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: TROQUEI PEÇA / ÓLEO ================= -->
+  <div id="maint-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="maint-modal-title">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="maint-modal-title">Registrar Troca</h3>
+        <button id="close-maint-modal" type="button" class="close-btn" aria-label="Fechar">✕</button>
+      </div>
+      <form id="maint-form">
+        <input type="hidden" id="maint-id" />
+        <p id="maint-modal-desc" class="hero-sub" style="margin-bottom:14px;"></p>
+        <div class="field">
+          <label for="maint-cost">Quanto gastou nessa troca? (deixe em branco se não quiser lançar no caixa)</label>
+          <div class="money-wrap">
+            <span class="money-prefix">R$</span>
+            <input id="maint-cost" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0,00" class="input input-big num" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Pagou como?</label>
+          <div id="maint-method-chips" class="grid-3"></div>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%;">Confirmar Troca</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./js/config.js"></script>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "name": "Galvão Express — Controle Financeiro",
+  "short_name": "Galvão Express",
+  "description": "Controle diário de ganhos, gastos, valores a receber, parcela e manutenção da moto — Galvão Express.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f5df00",
+  "theme_color": "#f5df00",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

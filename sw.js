@@ -1,4 +1,4 @@
-const CACHE_NAME = 'galvao-express-v2';
+const CACHE_NAME = 'galvao-express-v3';
 const APP_ASSETS = [
   './',
   './index.html',

@@ -29,7 +29,13 @@
       <div class="splash-loader" aria-hidden="true">
         <div class="splash-bar"></div>
       </div>
-      <p class="splash-label">Preparando seu caixa...</p>
+      <div class="splash-stage">
+        <p class="splash-label">Preparando seu caixa...</p>
+        <div class="splash-welcome" aria-hidden="true">
+          <p class="splash-welcome-title">Bem-vindo, <span>André</span>!</p>
+          <p class="splash-welcome-sub">Bom trabalho hoje</p>
+        </div>
+      </div>
     </div>
   </div>
   <script>
@@ -38,9 +44,9 @@
       var s = document.getElementById('splash-screen');
       if (s && !s.classList.contains('splash-hide')) {
         s.classList.add('splash-hide');
-        setTimeout(function () { s.remove(); }, 500);
+        setTimeout(function () { s.remove(); }, 550);
       }
-    }, 3200);
+    }, 6000);
   </script>
 
   <div class="app-shell">

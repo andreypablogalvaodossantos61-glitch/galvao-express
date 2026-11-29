@@ -1181,13 +1181,18 @@ button {
 }
 
 .splash-loader {
-  width: min(210px, 58vw);
+  width: min(220px, 60vw);
   height: 4px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.13);
   overflow: hidden;
   opacity: 0;
   animation: splashFadeUp 0.45s ease 0.2s forwards;
+  transition: opacity 0.45s ease;
+}
+
+.splash-screen.splash-welcome-active .splash-loader {
+  opacity: 0.4;
 }
 
 .splash-bar {
@@ -1196,17 +1201,68 @@ button {
   border-radius: 999px;
   background: linear-gradient(90deg, #f5df00 0%, #fde047 68%, #38bdf8 100%);
   box-shadow: 0 0 14px rgba(245, 223, 0, 0.65);
-  animation: splashLoad 1.15s cubic-bezier(0.25, 0.8, 0.25, 1) 0.18s forwards;
+  animation: splashLoad 1.9s cubic-bezier(0.25, 0.8, 0.25, 1) 0.2s forwards;
+}
+
+.splash-stage {
+  position: relative;
+  width: 100%;
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 
 .splash-label {
-  margin: -6px 0 0;
-  font-size: 13px;
+  position: absolute;
+  margin: 0;
+  font-size: 13.5px;
   font-weight: 600;
   letter-spacing: 0.03em;
   color: rgba(245, 244, 239, 0.72);
   opacity: 0;
   animation: splashFadeUp 0.5s ease 0.28s forwards;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.splash-screen.splash-welcome-active .splash-label {
+  animation: none;
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+.splash-welcome {
+  opacity: 0;
+  transform: translateY(12px) scale(0.96);
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.splash-screen.splash-welcome-active .splash-welcome {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.splash-welcome-title {
+  margin: 0;
+  font-size: clamp(22px, 6vw, 26px);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: #f5f4ef;
+}
+
+.splash-welcome-title span {
+  color: #f5df00;
+  text-shadow: 0 0 24px rgba(245, 223, 0, 0.35);
+}
+
+.splash-welcome-sub {
+  margin: 5px 0 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: rgba(245, 244, 239, 0.72);
 }
 
 @keyframes splashLogoIn {
@@ -1282,17 +1338,24 @@ button {
     display: none;
   }
   .splash-card,
-  .splash-loader,
-  .splash-label {
+  .splash-loader {
     opacity: 1;
     animation: none;
+  }
+  .splash-label {
+    display: none;
+  }
+  .splash-welcome {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
   .splash-bar {
     width: 100%;
     animation: none;
   }
   .splash-screen {
-    transition: opacity 0.2s ease;
+    transition: opacity 0.25s ease;
   }
   .splash-screen.splash-hide {
     transform: none;

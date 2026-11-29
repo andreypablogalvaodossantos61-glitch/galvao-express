@@ -1105,14 +1105,20 @@ function dismissSplash() {
   const splash = document.getElementById('splash-screen');
   if (!splash || splash.classList.contains('splash-hide')) return;
   const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const minDuration = reduced ? 250 : 1350;
   const elapsed = performance.now() - (window.__splashStart || 0);
-  const remaining = Math.max(0, minDuration - elapsed);
+  const welcomeAt = reduced ? 0 : 2050;
+  const hideAt = reduced ? 1400 : 3950;
+
+  setTimeout(() => {
+    splash.classList.add('splash-welcome-active');
+    const welcomeEl = splash.querySelector('.splash-welcome');
+    if (welcomeEl) welcomeEl.setAttribute('aria-hidden', 'false');
+  }, Math.max(0, welcomeAt - elapsed));
 
   setTimeout(() => {
     splash.classList.add('splash-hide');
-    setTimeout(() => splash.remove(), 500);
-  }, remaining);
+    setTimeout(() => splash.remove(), 550);
+  }, Math.max(0, hideAt - elapsed));
 }
 
 // ---------- Init ----------

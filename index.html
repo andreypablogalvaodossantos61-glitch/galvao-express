@@ -11,10 +11,38 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/png" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="preload" as="image" href="./icons/logo-galvao.png" />
   <link rel="stylesheet" href="./css/styles.css" />
   <title>Galvão Express — Controle Financeiro</title>
 </head>
 <body>
+  <!-- SPLASH SCREEN DE CARREGAMENTO -->
+  <div id="splash-screen" class="splash-screen" role="status" aria-live="polite" aria-label="Carregando Galvão Express">
+    <div class="splash-glow" aria-hidden="true"></div>
+    <div class="splash-content">
+      <div class="splash-logo-wrap">
+        <div class="splash-ring" aria-hidden="true"></div>
+        <div class="splash-card">
+          <img src="./icons/logo-galvao.png" alt="Galvão Express — Sua empresa em 2 rodas" class="splash-logo" />
+        </div>
+      </div>
+      <div class="splash-loader" aria-hidden="true">
+        <div class="splash-bar"></div>
+      </div>
+      <p class="splash-label">Preparando seu caixa...</p>
+    </div>
+  </div>
+  <script>
+    window.__splashStart = performance.now();
+    setTimeout(function () {
+      var s = document.getElementById('splash-screen');
+      if (s && !s.classList.contains('splash-hide')) {
+        s.classList.add('splash-hide');
+        setTimeout(function () { s.remove(); }, 500);
+      }
+    }, 3200);
+  </script>
+
   <div class="app-shell">
 
     <!-- HEADER COMPACTO -->

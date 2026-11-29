@@ -1100,6 +1100,21 @@ function registerSW() {
   }
 }
 
+// ---------- Splash Screen ----------
+function dismissSplash() {
+  const splash = document.getElementById('splash-screen');
+  if (!splash || splash.classList.contains('splash-hide')) return;
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const minDuration = reduced ? 250 : 1350;
+  const elapsed = performance.now() - (window.__splashStart || 0);
+  const remaining = Math.max(0, minDuration - elapsed);
+
+  setTimeout(() => {
+    splash.classList.add('splash-hide');
+    setTimeout(() => splash.remove(), 500);
+  }, remaining);
+}
+
 // ---------- Init ----------
 setSyncCallbacks({
   onStatusChange: ({ status, detail, user }) => {
@@ -1120,3 +1135,4 @@ bindEvents();
 renderAll();
 registerSW();
 bootCloudAndPull();
+dismissSplash();

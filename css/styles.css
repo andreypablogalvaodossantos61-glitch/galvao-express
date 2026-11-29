@@ -1073,3 +1073,228 @@ button {
 .info-box strong {
   color: var(--ink);
 }
+
+/* ============================================================
+   Splash Screen de Carregamento — Galvão Express
+   ============================================================ */
+.splash-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    calc(24px + env(safe-area-inset-top))
+    calc(24px + env(safe-area-inset-right))
+    calc(24px + env(safe-area-inset-bottom))
+    calc(24px + env(safe-area-inset-left));
+  background: radial-gradient(circle at 50% 42%, #242010 0%, #12110e 62%, #0a0a08 100%);
+  overflow: hidden;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1), transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.splash-screen.splash-hide {
+  opacity: 0;
+  transform: scale(1.04);
+  pointer-events: none;
+}
+
+.splash-glow {
+  position: absolute;
+  width: min(440px, 95vw);
+  height: min(440px, 95vw);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(245, 223, 0, 0.26) 0%, rgba(245, 223, 0, 0.08) 42%, transparent 72%);
+  filter: blur(18px);
+  animation: splashPulse 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.splash-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  width: 100%;
+  max-width: 340px;
+}
+
+.splash-logo-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(290px, 76vw);
+}
+
+.splash-ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 30px;
+  border: 2px solid rgba(245, 223, 0, 0.55);
+  opacity: 0;
+  animation: splashRing 1.35s cubic-bezier(0.22, 1, 0.36, 1) 0.15s forwards;
+  pointer-events: none;
+}
+
+.splash-card {
+  position: relative;
+  width: 100%;
+  background: #f5df00;
+  padding: 16px 22px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 22px 60px rgba(245, 223, 0, 0.26),
+    0 10px 28px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  opacity: 0;
+  animation: splashLogoIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.05s forwards;
+}
+
+.splash-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.55) 48%,
+    rgba(255, 255, 255, 0.12) 56%,
+    transparent 75%
+  );
+  transform: translateX(-130%);
+  animation: splashShimmer 1.15s cubic-bezier(0.4, 0, 0.2, 1) 0.32s forwards;
+  pointer-events: none;
+}
+
+.splash-logo {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+
+.splash-loader {
+  width: min(210px, 58vw);
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.13);
+  overflow: hidden;
+  opacity: 0;
+  animation: splashFadeUp 0.45s ease 0.2s forwards;
+}
+
+.splash-bar {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f5df00 0%, #fde047 68%, #38bdf8 100%);
+  box-shadow: 0 0 14px rgba(245, 223, 0, 0.65);
+  animation: splashLoad 1.15s cubic-bezier(0.25, 0.8, 0.25, 1) 0.18s forwards;
+}
+
+.splash-label {
+  margin: -6px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: rgba(245, 244, 239, 0.72);
+  opacity: 0;
+  animation: splashFadeUp 0.5s ease 0.28s forwards;
+}
+
+@keyframes splashLogoIn {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes splashRing {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+}
+
+@keyframes splashShimmer {
+  0% {
+    transform: translateX(-130%);
+  }
+  100% {
+    transform: translateX(130%);
+  }
+}
+
+@keyframes splashPulse {
+  0%, 100% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes splashLoad {
+  0% {
+    width: 0%;
+  }
+  45% {
+    width: 58%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+@keyframes splashFadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-glow,
+  .splash-ring,
+  .splash-card::after {
+    animation: none;
+    display: none;
+  }
+  .splash-card,
+  .splash-loader,
+  .splash-label {
+    opacity: 1;
+    animation: none;
+  }
+  .splash-bar {
+    width: 100%;
+    animation: none;
+  }
+  .splash-screen {
+    transition: opacity 0.2s ease;
+  }
+  .splash-screen.splash-hide {
+    transform: none;
+  }
+}

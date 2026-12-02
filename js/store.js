@@ -9,7 +9,8 @@ export const INCOME_CATEGORIES = [
   { id: '99 Moto', label: '🏍️ 99 Moto' },
   { id: 'Particular SP', label: '🤝 Particular SP' },
   { id: 'Entrega / Frete', label: '📦 Entrega / Frete' },
-  { id: 'Outro App', label: '📱 Outro App' }
+  { id: 'Outro App', label: '📱 Outro App' },
+  { id: 'Jogos', label: '🎲 Jogos' }
 ];
 
 export const EXPENSE_CATEGORIES = [

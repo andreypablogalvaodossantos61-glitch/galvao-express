@@ -226,6 +226,7 @@ export function computeStatsForTransactions(items, settings) {
   let grossIn = 0;
   let totalOut = 0;
   const byMethod = { Pix: 0, Dinheiro: 0, 'App 99': 0 };
+  const inByCategory = {};
   const outByCategory = {};
   const workedDaysSet = new Set();
 
@@ -234,12 +235,15 @@ export function computeStatsForTransactions(items, settings) {
     if (t.type === 'in') {
       grossIn += amt;
       if (t.date) workedDaysSet.add(t.date);
+      const inCat = t.category || 'Outros';
+      inByCategory[inCat] = (inByCategory[inCat] || 0) + amt;
       if (byMethod[t.method] !== undefined) {
         byMethod[t.method] += amt;
       }
     } else {
       totalOut += amt;
-      outByCategory[t.category] = (outByCategory[t.category] || 0) + amt;
+      const outCat = t.category || 'Outros';
+      outByCategory[outCat] = (outByCategory[outCat] || 0) + amt;
     }
   }
 
@@ -247,7 +251,7 @@ export function computeStatsForTransactions(items, settings) {
   const reserve = grossIn * (reservePct / 100);
   const installmentSaved = workedDays * dailyInstallment;
   const net = grossIn - totalOut - reserve - installmentSaved;
-  return { items, grossIn, totalOut, reserve, installmentSaved, workedDays, net, byMethod, outByCategory };
+  return { items, grossIn, totalOut, reserve, installmentSaved, workedDays, net, byMethod, inByCategory, outByCategory };
 }
 
 export function computeDayStats(state, dateStr) {

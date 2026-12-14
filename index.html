@@ -254,12 +254,51 @@
 
     <!-- ================= TAB: RESUMO ================= -->
     <section id="tab-resumo" class="stack hidden">
+      <!-- Controles de Período e Visão Geral -->
       <div class="card">
-        <div class="section-head" style="margin-bottom: 14px;">
-          <h2 class="section-title">Visão Geral</h2>
-          <div class="pill-group">
-            <button type="button" data-period="7d" class="filter-pill period-btn active">Últimos 7 dias</button>
-            <button type="button" data-period="month" class="filter-pill period-btn">Mês Atual</button>
+        <div class="report-head">
+          <div>
+            <h2 class="section-title">Relatório Financeiro</h2>
+            <p class="hero-sub" id="report-subtitle">Escolha Dia, Semana, Mês ou Ano</p>
+          </div>
+          <button id="btn-copy-report" type="button" class="btn-secondary report-copy-btn" title="Copiar relatório formatado para o WhatsApp">
+            💬 Copiar Relatório
+          </button>
+        </div>
+
+        <div class="period-tabs" role="tablist" aria-label="Período do relatório">
+          <button type="button" data-period="day" class="period-btn">Dia</button>
+          <button type="button" data-period="week" class="period-btn active">Semana</button>
+          <button type="button" data-period="month" class="period-btn">Mês</button>
+          <button type="button" data-period="year" class="period-btn">Ano</button>
+        </div>
+
+        <div class="period-nav">
+          <button id="btn-period-prev" type="button" class="period-nav-btn" aria-label="Período anterior">‹</button>
+          <div class="period-nav-center">
+            <strong id="report-period-label">Carregando...</strong>
+            <span id="report-period-range" class="c-muted"></span>
+          </div>
+          <button id="btn-period-next" type="button" class="period-nav-btn" aria-label="Próximo período">›</button>
+          <button id="btn-period-current" type="button" class="period-today-btn hidden">Atual</button>
+        </div>
+
+        <div class="report-highlights">
+          <div class="highlight-pill">
+            <span class="hl-label">Comparativo</span>
+            <span id="sum-delta" class="delta-badge flat">—</span>
+          </div>
+          <div class="highlight-pill">
+            <span class="hl-label">Margem Livre</span>
+            <strong id="sum-margin" class="num">0%</strong>
+          </div>
+          <div class="highlight-pill">
+            <span id="sum-days-label" class="hl-label">Dias / Lançamentos</span>
+            <strong id="sum-days" class="num">0</strong>
+          </div>
+          <div class="highlight-pill">
+            <span id="sum-best-label" class="hl-label">Melhor Dia</span>
+            <strong id="sum-best" class="num">—</strong>
           </div>
         </div>
 
@@ -288,33 +327,88 @@
             <p id="sum-reserve" class="val num c-amber">R$ 0,00</p>
           </div>
           <div class="pay-tile">
-            <p class="label">Média livre / dia</p>
+            <p id="sum-avg-label" class="label">Média livre / dia</p>
             <p id="sum-avg" class="val num">R$ 0,00</p>
           </div>
         </div>
       </div>
 
+      <!-- Gráfico Dinâmico do Período -->
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <h2 id="report-chart-title" class="section-title">Ganhos x Gastos</h2>
+            <p id="report-chart-sub" class="hero-sub">Comparativo visual do período</p>
+          </div>
+          <div style="display:flex; gap:10px; font-size:12px;">
+            <span class="c-green">■ Ganhos</span>
+            <span class="c-red">■ Gastos</span>
+          </div>
+        </div>
+        <div class="chart-scroll">
+          <div id="week-chart" class="bar-chart"></div>
+        </div>
+      </section>
+
+      <!-- De onde veio x Para onde foi -->
       <div class="grid-2">
         <section class="card">
           <div class="section-head">
-            <h2 class="section-title">Últimos 7 dias (Ganhos x Gastos)</h2>
-            <div style="display:flex; gap:10px; font-size:12px;">
-              <span class="c-green">■ Ganhos</span>
-              <span class="c-red">■ Gastos</span>
-            </div>
+            <h2 class="section-title">De onde veio o dinheiro</h2>
+            <span id="income-cat-total" class="c-green num" style="font-size:13px; font-weight:800;">R$ 0,00</span>
           </div>
-          <div class="chart-scroll">
-            <div id="week-chart" class="bar-chart"></div>
-          </div>
+          <div id="income-breakdown"></div>
         </section>
 
         <section class="card">
           <div class="section-head">
             <h2 class="section-title">Para onde foi o dinheiro</h2>
+            <span id="expense-cat-total" class="c-red num" style="font-size:13px; font-weight:800;">R$ 0,00</span>
           </div>
           <div id="expense-breakdown"></div>
         </section>
       </div>
+
+      <!-- Formas de Pagamento no Período -->
+      <section class="card">
+        <div class="section-head" style="margin-bottom: 10px;">
+          <h2 class="section-title">Formas de Pagamento no Período</h2>
+          <span class="c-muted" style="font-size: 12px;">Entradas recebidas</span>
+        </div>
+        <div class="grid-3">
+          <div class="pay-tile">
+            <p class="label">⚡ Pix <span id="sum-pix-pct" class="c-muted"></span></p>
+            <p id="sum-pix" class="val num">R$ 0,00</p>
+          </div>
+          <div class="pay-tile">
+            <p class="label">💵 Dinheiro <span id="sum-cash-pct" class="c-muted"></span></p>
+            <p id="sum-cash" class="val num">R$ 0,00</p>
+          </div>
+          <div class="pay-tile">
+            <p class="label">📱 App 99 <span id="sum-99-pct" class="c-muted"></span></p>
+            <p id="sum-99" class="val num">R$ 0,00</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Extrato Detalhado do Período -->
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Extrato do Período</h2>
+            <p id="report-tx-count" class="hero-sub">0 lançamentos</p>
+          </div>
+          <div class="pill-group">
+            <button type="button" data-report-filter="all" class="filter-pill report-filter-btn active">Todos</button>
+            <button type="button" data-report-filter="in" class="filter-pill report-filter-btn">Ganhos</button>
+            <button type="button" data-report-filter="out" class="filter-pill report-filter-btn">Gastos</button>
+          </div>
+        </div>
+        <div id="report-tx-list" class="tx-list"></div>
+        <div id="report-tx-more-wrap" class="hidden" style="margin-top: 12px; text-align: center;">
+          <button id="btn-report-show-all" type="button" class="btn-secondary" style="width: 100%;">Ver todos os lançamentos</button>
+        </div>
+      </section>
     </section>
 
     <!-- ================= TAB: MOTO & ÓLEO ================= -->

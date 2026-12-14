@@ -47,7 +47,10 @@ import {
 let state = loadState();
 let activeTab = 'hoje';
 let txFilter = 'all';
-let summaryPeriod = '7d';
+let summaryPeriod = 'week';
+let summaryOffset = 0;
+let reportTxFilter = 'all';
+let reportShowAllTx = false;
 let selectedCategory = '99 Moto';
 let selectedMethod = 'Pix';
 let selectedMaintMethod = 'Pix';
@@ -363,79 +366,497 @@ function renderReceber() {
   }
 }
 
-// ---------- Render Tab: RESUMO ----------
-function renderResumo() {
-  let stats;
-  let workedDays = 0;
+// ---------- Render Tab: RESUMO (Relatório Elaborado) ----------
+const MONTH_NAMES_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const MONTH_NAMES_FULL = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+];
 
-  if (summaryPeriod === '7d') {
-    const validDates = new Set();
-    for (let i = 0; i < 7; i++) validDates.add(isoDateOffset(i));
-    const items = state.transactions.filter((t) => validDates.has(t.date));
-    stats = computeStatsForTransactions(items, state.settings);
-    workedDays = stats.workedDays;
-  } else {
-    const yyyyMm = currentMonthKey();
-    stats = computeMonthStats(state, yyyyMm);
-    workedDays = stats.workedDays;
+function toLocalISO(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function formatCompactVal(val) {
+  if (!val || val <= 0) return '-';
+  if (val >= 1000) {
+    const k = (val / 1000).toFixed(1).replace('.', ',').replace(',0', '');
+    return `${k}k`;
+  }
+  return String(Math.round(val));
+}
+
+function formatBRDate(iso) {
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+function getMondayOfDate(d) {
+  const copy = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0);
+  const day = copy.getDay(); // 0=Dom, 1=Seg...
+  const diff = day === 0 ? -6 : 1 - day;
+  copy.setDate(copy.getDate() + diff);
+  return copy;
+}
+
+function buildReportContext(period, offset) {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
+  const todayStr = toLocalISO(today);
+
+  if (period === 'day') {
+    const target = new Date(today);
+    target.setDate(target.getDate() + offset);
+    const targetStr = toLocalISO(target);
+
+    const prev = new Date(target);
+    prev.setDate(prev.getDate() - 1);
+    const prevStr = toLocalISO(prev);
+
+    const items = state.transactions.filter((t) => t.date === targetStr);
+    const prevItems = state.transactions.filter((t) => t.date === prevStr);
+
+    let label = target.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'short' });
+    label = label.charAt(0).toUpperCase() + label.slice(1);
+    if (offset === 0) label = 'Hoje';
+    else if (offset === -1) label = 'Ontem';
+
+    const shifts = [
+      { label: 'Madrug.', sub: '00–06h', min: 0, max: 5, grossIn: 0, totalOut: 0 },
+      { label: 'Manhã', sub: '06–12h', min: 6, max: 11, grossIn: 0, totalOut: 0 },
+      { label: 'Tarde', sub: '12–18h', min: 12, max: 17, grossIn: 0, totalOut: 0 },
+      { label: 'Noite', sub: '18–24h', min: 18, max: 23, grossIn: 0, totalOut: 0 }
+    ];
+    const curHour = now.getHours();
+    for (const t of items) {
+      const hr = parseInt((t.time || '12:00').split(':')[0], 10);
+      const safeHr = Number.isFinite(hr) ? Math.max(0, Math.min(23, hr)) : 12;
+      const bucket = shifts.find((s) => safeHr >= s.min && safeHr <= s.max) || shifts[1];
+      if (t.type === 'in') bucket.grossIn += Number(t.amount) || 0;
+      else bucket.totalOut += Number(t.amount) || 0;
+    }
+    const buckets = shifts.map((s) => ({
+      label: s.label,
+      sub: s.sub,
+      isHighlight: offset === 0 && curHour >= s.min && curHour <= s.max,
+      grossIn: s.grossIn,
+      totalOut: s.totalOut
+    }));
+
+    const bestShift = [...buckets].sort((a, b) => b.grossIn - a.grossIn)[0];
+    const bestValue = bestShift && bestShift.grossIn > 0 ? `${bestShift.label} (${brl(bestShift.grossIn)})` : '—';
+
+    return {
+      period,
+      label,
+      rangeText: formatBRDate(targetStr),
+      compareLabel: 'vs. dia anterior',
+      chartTitle: 'Ganhos x Gastos por Turno',
+      chartSub: 'Distribuição ao longo do dia',
+      bestTitle: 'Melhor Turno',
+      bestValue,
+      items,
+      prevItems,
+      buckets
+    };
   }
 
+  if (period === 'week') {
+    const start = getMondayOfDate(today);
+    start.setDate(start.getDate() + offset * 7);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 6);
+
+    const prevStart = new Date(start);
+    prevStart.setDate(prevStart.getDate() - 7);
+    const prevEnd = new Date(start);
+    prevEnd.setDate(prevEnd.getDate() - 1);
+
+    const startStr = toLocalISO(start);
+    const endStr = toLocalISO(end);
+    const prevStartStr = toLocalISO(prevStart);
+    const prevEndStr = toLocalISO(prevEnd);
+
+    const items = state.transactions.filter((t) => t.date >= startStr && t.date <= endStr);
+    const prevItems = state.transactions.filter((t) => t.date >= prevStartStr && t.date <= prevEndStr);
+
+    let label = `Semana de ${formatDateShort(startStr)}`;
+    if (offset === 0) label = 'Semana Atual';
+    else if (offset === -1) label = 'Semana Passada';
+
+    const buckets = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      const iso = toLocalISO(d);
+      const dayItems = items.filter((t) => t.date === iso);
+      const st = computeStatsForTransactions(dayItems, state.settings);
+      const wd = d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
+      buckets.push({
+        label: iso === todayStr ? 'Hoje' : wd,
+        sub: `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`,
+        isHighlight: iso === todayStr,
+        grossIn: st.grossIn,
+        totalOut: st.totalOut
+      });
+    }
+
+    const bestDay = [...buckets].sort((a, b) => b.grossIn - a.grossIn)[0];
+    const bestValue = bestDay && bestDay.grossIn > 0 ? `${bestDay.label} (${brl(bestDay.grossIn)})` : '—';
+
+    return {
+      period,
+      label,
+      rangeText: `${formatDateShort(startStr)} a ${formatBRDate(endStr)}`,
+      compareLabel: 'vs. semana anterior',
+      chartTitle: 'Semana (Ganhos x Gastos)',
+      chartSub: 'Segunda a Domingo',
+      bestTitle: 'Melhor Dia',
+      bestValue,
+      items,
+      prevItems,
+      buckets
+    };
+  }
+
+  if (period === 'month') {
+    const target = new Date(today.getFullYear(), today.getMonth() + offset, 1, 12, 0, 0);
+    const year = target.getFullYear();
+    const month = target.getMonth();
+    const yyyyMm = `${year}-${String(month + 1).padStart(2, '0')}`;
+    const lastDay = new Date(year, month + 1, 0).getDate();
+
+    const prevDate = new Date(year, month - 1, 1, 12, 0, 0);
+    const prevYyyyMm = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+
+    const items = state.transactions.filter((t) => (t.date || '').startsWith(yyyyMm));
+    const prevItems = state.transactions.filter((t) => (t.date || '').startsWith(prevYyyyMm));
+
+    const ranges = [
+      [1, 7],
+      [8, 14],
+      [15, 21],
+      [22, 28]
+    ];
+    if (lastDay > 28) ranges.push([29, lastDay]);
+
+    const isCurrentMonth = year === today.getFullYear() && month === today.getMonth();
+    const curDayNum = today.getDate();
+
+    const buckets = ranges.map(([d1, d2], idx) => {
+      const from = `${yyyyMm}-${String(d1).padStart(2, '0')}`;
+      const to = `${yyyyMm}-${String(d2).padStart(2, '0')}`;
+      const subItems = items.filter((t) => t.date >= from && t.date <= to);
+      const st = computeStatsForTransactions(subItems, state.settings);
+      return {
+        label: `Sem ${idx + 1}`,
+        sub: `${d1}–${d2}`,
+        isHighlight: isCurrentMonth && curDayNum >= d1 && curDayNum <= d2,
+        grossIn: st.grossIn,
+        totalOut: st.totalOut
+      };
+    });
+
+    // Best single day in month
+    const byDay = {};
+    for (const t of items) {
+      if (t.type === 'in' && t.date) {
+        byDay[t.date] = (byDay[t.date] || 0) + (Number(t.amount) || 0);
+      }
+    }
+    const bestDayEntry = Object.entries(byDay).sort((a, b) => b[1] - a[1])[0];
+    const bestValue = bestDayEntry ? `${formatDateShort(bestDayEntry[0])} (${brl(bestDayEntry[1])})` : '—';
+
+    return {
+      period,
+      label: `${MONTH_NAMES_FULL[month]} de ${year}`,
+      rangeText: `01/${String(month + 1).padStart(2, '0')} a ${String(lastDay).padStart(2, '0')}/${String(month + 1).padStart(2, '0')}/${year}`,
+      compareLabel: 'vs. mês anterior',
+      chartTitle: 'Semanas do Mês (Ganhos x Gastos)',
+      chartSub: `Evolução semanal de ${MONTH_NAMES_FULL[month]}`,
+      bestTitle: 'Melhor Dia',
+      bestValue,
+      items,
+      prevItems,
+      buckets
+    };
+  }
+
+  // Year
+  const year = today.getFullYear() + offset;
+  const yyyy = String(year);
+  const prevYyyy = String(year - 1);
+
+  const items = state.transactions.filter((t) => (t.date || '').startsWith(yyyy));
+  const prevItems = state.transactions.filter((t) => (t.date || '').startsWith(prevYyyy));
+
+  const buckets = MONTH_NAMES_SHORT.map((name, idx) => {
+    const key = `${yyyy}-${String(idx + 1).padStart(2, '0')}`;
+    const subItems = items.filter((t) => (t.date || '').startsWith(key));
+    const st = computeStatsForTransactions(subItems, state.settings);
+    return {
+      label: name,
+      sub: '',
+      isHighlight: year === today.getFullYear() && idx === today.getMonth(),
+      grossIn: st.grossIn,
+      totalOut: st.totalOut
+    };
+  });
+
+  const bestMonth = [...buckets].sort((a, b) => b.grossIn - a.grossIn)[0];
+  const bestValue = bestMonth && bestMonth.grossIn > 0 ? `${bestMonth.label} (${brl(bestMonth.grossIn)})` : '—';
+
+  return {
+    period,
+    label: `Ano de ${year}`,
+    rangeText: `Jan a Dez de ${year}`,
+    compareLabel: 'vs. ano anterior',
+    chartTitle: `Meses de ${year} (Ganhos x Gastos)`,
+    chartSub: 'Deslize na horizontal para ver todos os meses',
+    bestTitle: 'Melhor Mês',
+    bestValue,
+    items,
+    prevItems,
+    buckets
+  };
+}
+
+function renderBreakdownBars(containerEl, mapObj, totalVal, barColor, emptyText) {
+  const entries = Object.entries(mapObj || {}).sort((a, b) => b[1] - a[1]);
+  if (entries.length === 0) {
+    containerEl.innerHTML = `<div class="empty-state" style="padding:18px;">${emptyText}</div>`;
+    return;
+  }
+  containerEl.innerHTML = entries
+    .map(([cat, val]) => {
+      const pct = totalVal > 0 ? Math.round((val / totalVal) * 100) : 0;
+      return `
+        <div class="cat-row">
+          <div class="cat-head">
+            <strong>${escapeHtml(cat)}</strong>
+            <span class="num">${brl(val)} <span class="c-muted">(${pct}%)</span></span>
+          </div>
+          <div class="progress-track" style="height:8px;">
+            <div class="progress-fill" style="width:${pct}%; background:${barColor};"></div>
+          </div>
+        </div>`;
+    })
+    .join('');
+}
+
+function renderResumo() {
+  const ctx = buildReportContext(summaryPeriod, summaryOffset);
+  const stats = computeStatsForTransactions(ctx.items, state.settings);
+  const prevStats = computeStatsForTransactions(ctx.prevItems, state.settings);
+
+  // Header & Period Nav
+  document.getElementById('report-period-label').textContent = ctx.label;
+  document.getElementById('report-period-range').textContent = ctx.rangeText;
+  document.getElementById('btn-period-next').disabled = summaryOffset >= 0;
+  document.getElementById('btn-period-current').classList.toggle('hidden', summaryOffset === 0);
+
+  // Delta comparison (based on grossIn, or net if both have data)
+  const deltaEl = document.getElementById('sum-delta');
+  if (prevStats.grossIn <= 0 && stats.grossIn <= 0) {
+    deltaEl.textContent = 'Sem movimento';
+    deltaEl.className = 'delta-badge flat';
+  } else if (prevStats.grossIn <= 0 && stats.grossIn > 0) {
+    deltaEl.textContent = `Novo ${ctx.compareLabel}`;
+    deltaEl.className = 'delta-badge up';
+  } else {
+    const diffPct = Math.round(((stats.grossIn - prevStats.grossIn) / prevStats.grossIn) * 100);
+    if (diffPct > 0) {
+      deltaEl.textContent = `▲ +${diffPct}% ${ctx.compareLabel}`;
+      deltaEl.className = 'delta-badge up';
+    } else if (diffPct < 0) {
+      deltaEl.textContent = `▼ ${diffPct}% ${ctx.compareLabel}`;
+      deltaEl.className = 'delta-badge down';
+    } else {
+      deltaEl.textContent = `0% ${ctx.compareLabel}`;
+      deltaEl.className = 'delta-badge flat';
+    }
+  }
+
+  // Highlights
+  const marginPct = stats.grossIn > 0 ? Math.round((stats.net / stats.grossIn) * 100) : 0;
+  const marginEl = document.getElementById('sum-margin');
+  marginEl.textContent = `${marginPct}%`;
+  marginEl.className = `num ${marginPct < 0 ? 'c-red' : marginPct > 0 ? 'c-green' : ''}`;
+
+  const inCount = ctx.items.filter((t) => t.type === 'in').length;
+  const daysLabelEl = document.getElementById('sum-days-label');
+  const daysValEl = document.getElementById('sum-days');
+  if (summaryPeriod === 'day') {
+    daysLabelEl.textContent = 'Lançamentos';
+    daysValEl.textContent = `${ctx.items.length} (${inCount} ganho${inCount === 1 ? '' : 's'})`;
+  } else {
+    daysLabelEl.textContent = 'Dias Trabalhados';
+    daysValEl.textContent = `${stats.workedDays} dia${stats.workedDays === 1 ? '' : 's'} • ${ctx.items.length} reg.`;
+  }
+
+  document.getElementById('sum-best-label').textContent = ctx.bestTitle;
+  document.getElementById('sum-best').textContent = ctx.bestValue;
+
+  // Main KPI tiles
   document.getElementById('sum-in').textContent = brl(stats.grossIn);
   document.getElementById('sum-out').textContent = brl(stats.totalOut);
   const netEl = document.getElementById('sum-net');
   netEl.textContent = brl(stats.net);
   netEl.classList.toggle('c-red', stats.net < 0);
+  netEl.classList.toggle('c-green', stats.net > 0);
   document.getElementById('sum-installment').textContent = brl(stats.installmentSaved);
   document.getElementById('sum-reserve').textContent = brl(stats.reserve);
-  document.getElementById('sum-avg').textContent = workedDays > 0 ? brl(stats.net / workedDays) : brl(0);
 
-  // 7-day bar chart
-  const days = [];
-  for (let i = 6; i >= 0; i--) {
-    const iso = isoDateOffset(i);
-    const st = computeDayStats(state, iso);
-    const dt = new Date(iso + 'T12:00:00');
-    const label = i === 0 ? 'Hoje' : dt.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
-    days.push({ label, isToday: i === 0, grossIn: st.grossIn, totalOut: st.totalOut });
+  const avgLabelEl = document.getElementById('sum-avg-label');
+  const avgValEl = document.getElementById('sum-avg');
+  if (summaryPeriod === 'day') {
+    avgLabelEl.textContent = 'Ticket médio (ganho)';
+    avgValEl.textContent = inCount > 0 ? brl(stats.grossIn / inCount) : brl(0);
+  } else {
+    avgLabelEl.textContent = 'Média livre / dia';
+    avgValEl.textContent = stats.workedDays > 0 ? brl(stats.net / stats.workedDays) : brl(0);
   }
-  const maxVal = Math.max(50, ...days.map((d) => Math.max(d.grossIn, d.totalOut)));
-  document.getElementById('week-chart').innerHTML = days
-    .map((d) => {
-      const hIn = Math.max(4, Math.round((d.grossIn / maxVal) * 100));
-      const hOut = Math.max(4, Math.round((d.totalOut / maxVal) * 100));
+
+  // Dynamic bar chart
+  document.getElementById('report-chart-title').textContent = ctx.chartTitle;
+  document.getElementById('report-chart-sub').textContent = ctx.chartSub;
+
+  const chartEl = document.getElementById('week-chart');
+  chartEl.style.setProperty('--cols', String(ctx.buckets.length));
+  const maxVal = Math.max(50, ...ctx.buckets.map((b) => Math.max(b.grossIn, b.totalOut)));
+  chartEl.innerHTML = ctx.buckets
+    .map((b) => {
+      const hIn = b.grossIn > 0 ? Math.max(6, Math.round((b.grossIn / maxVal) * 100)) : 3;
+      const hOut = b.totalOut > 0 ? Math.max(6, Math.round((b.totalOut / maxVal) * 100)) : 3;
       return `
         <div class="bar-col">
-          <div class="bar-top-val num">${d.grossIn > 0 ? Math.round(d.grossIn) : '-'}</div>
+          <div class="bar-top-val num">${formatCompactVal(b.grossIn)}</div>
           <div class="bar-pair">
-            <div class="bar in" style="height:${hIn}%" title="Ganhos: ${brl(d.grossIn)}"></div>
-            <div class="bar out" style="height:${hOut}%" title="Gastos: ${brl(d.totalOut)}"></div>
+            <div class="bar in ${b.grossIn <= 0 ? 'empty' : ''}" style="height:${hIn}%" title="${escapeHtml(b.label)} — Ganhos: ${brl(b.grossIn)}"></div>
+            <div class="bar out ${b.totalOut <= 0 ? 'empty' : ''}" style="height:${hOut}%" title="${escapeHtml(b.label)} — Gastos: ${brl(b.totalOut)}"></div>
           </div>
-          <div class="bar-day ${d.isToday ? 'today' : ''}">${d.label}</div>
+          <div class="bar-day ${b.isHighlight ? 'today' : ''}">${escapeHtml(b.label)}</div>
+          ${b.sub ? `<div class="bar-sub">${escapeHtml(b.sub)}</div>` : ''}
         </div>`;
     })
     .join('');
 
-  // Expense breakdown
-  const bdEl = document.getElementById('expense-breakdown');
-  const entries = Object.entries(stats.outByCategory).sort((a, b) => b[1] - a[1]);
-  if (entries.length === 0) {
-    bdEl.innerHTML = `<div class="empty-state" style="padding:18px;">Nenhum gasto registrado neste período.</div>`;
+  // Income & Expense Breakdowns
+  document.getElementById('income-cat-total').textContent = brl(stats.grossIn);
+  document.getElementById('expense-cat-total').textContent = brl(stats.totalOut);
+  renderBreakdownBars(
+    document.getElementById('income-breakdown'),
+    stats.inByCategory,
+    stats.grossIn,
+    'var(--green)',
+    'Nenhum ganho registrado neste período.'
+  );
+  renderBreakdownBars(
+    document.getElementById('expense-breakdown'),
+    stats.outByCategory,
+    stats.totalOut,
+    'var(--red)',
+    'Nenhum gasto registrado neste período.'
+  );
+
+  // Payment Methods
+  const pix = stats.byMethod['Pix'] || 0;
+  const cash = stats.byMethod['Dinheiro'] || 0;
+  const app99 = stats.byMethod['App 99'] || 0;
+  const pctOf = (v) => (stats.grossIn > 0 ? `(${Math.round((v / stats.grossIn) * 100)}%)` : '');
+  document.getElementById('sum-pix').textContent = brl(pix);
+  document.getElementById('sum-cash').textContent = brl(cash);
+  document.getElementById('sum-99').textContent = brl(app99);
+  document.getElementById('sum-pix-pct').textContent = pctOf(pix);
+  document.getElementById('sum-cash-pct').textContent = pctOf(cash);
+  document.getElementById('sum-99-pct').textContent = pctOf(app99);
+
+  // Period Transactions Statement
+  const filteredTx = ctx.items
+    .filter((t) => (reportTxFilter === 'all' ? true : t.type === reportTxFilter))
+    .slice()
+    .sort((a, b) => (b.date + ' ' + (b.time || '')).localeCompare(a.date + ' ' + (a.time || '')));
+
+  document.getElementById('report-tx-count').textContent =
+    `${filteredTx.length} lançamento${filteredTx.length === 1 ? '' : 's'} neste período`;
+
+  const listEl = document.getElementById('report-tx-list');
+  const moreWrap = document.getElementById('report-tx-more-wrap');
+
+  if (filteredTx.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">Nenhum lançamento encontrado para este filtro.</div>`;
+    moreWrap.classList.add('hidden');
   } else {
-    bdEl.innerHTML = entries
-      .map(([cat, val]) => {
-        const pct = stats.totalOut > 0 ? Math.round((val / stats.totalOut) * 100) : 0;
-        return `
-          <div class="cat-row">
-            <div class="cat-head">
-              <strong>${escapeHtml(cat)}</strong>
-              <span class="num">${brl(val)} <span class="c-muted">(${pct}%)</span></span>
+    const limit = reportShowAllTx ? filteredTx.length : 15;
+    const visible = filteredTx.slice(0, limit);
+    listEl.innerHTML = visible
+      .map(
+        (t) => `
+        <div class="tx-row">
+          <div class="tx-main">
+            <div class="tx-meta">
+              <span class="badge ${t.type === 'in' ? 'in' : 'out'}">${escapeHtml(t.category)}</span>
+              <span class="c-muted" style="font-size:12px;">${formatDateShort(t.date)} ${t.time ? '• ' + escapeHtml(t.time) : ''} • ${escapeHtml(t.method)}</span>
             </div>
-            <div class="progress-track" style="height:8px;">
-              <div class="progress-fill" style="width:${pct}%; background:var(--red);"></div>
-            </div>
-          </div>`;
-      })
+            ${t.note ? `<p class="tx-note">${escapeHtml(t.note)}</p>` : ''}
+          </div>
+          <div class="tx-right">
+            <span class="tx-amount num ${t.type === 'in' ? 'c-green' : 'c-red'}">
+              ${t.type === 'in' ? '+' : '-'}${brl(t.amount)}
+            </span>
+          </div>
+        </div>`
+      )
       .join('');
+
+    if (filteredTx.length > 15 && !reportShowAllTx) {
+      moreWrap.classList.remove('hidden');
+      document.getElementById('btn-report-show-all').textContent = `Ver todos os ${filteredTx.length} lançamentos`;
+    } else {
+      moreWrap.classList.add('hidden');
+    }
+  }
+}
+
+async function copyPeriodReportWhatsApp() {
+  const ctx = buildReportContext(summaryPeriod, summaryOffset);
+  const st = computeStatsForTransactions(ctx.items, state.settings);
+  const marginPct = st.grossIn > 0 ? Math.round((st.net / st.grossIn) * 100) : 0;
+
+  const topIn = Object.entries(st.inByCategory)
+    .sort((a, b) => b[1] - a[1])
+    .map(([c, v]) => `  • ${c}: ${brl(v)}`);
+  const topOut = Object.entries(st.outByCategory)
+    .sort((a, b) => b[1] - a[1])
+    .map(([c, v]) => `  • ${c}: ${brl(v)}`);
+
+  const lines = [
+    `📊 *Relatório ${state.settings.driverName || 'Galvão Express'} — ${ctx.label}*`,
+    `📅 Período: ${ctx.rangeText}`,
+    ``,
+    `✅ Entrou (Bruto): ${brl(st.grossIn)}`,
+    `🔻 Gastos: ${brl(st.totalOut)}`,
+    `📄 Parcela separada: ${brl(st.installmentSaved)}`,
+    `🔧 Reserva moto (${state.settings.reservePct}%): ${brl(st.reserve)}`,
+    `💰 *Lucro Livre: ${brl(st.net)}* (${marginPct}%)`,
+    summaryPeriod !== 'day' ? `📆 Dias trabalhados: ${st.workedDays} | Média/dia: ${st.workedDays > 0 ? brl(st.net / st.workedDays) : brl(0)}` : '',
+    ``,
+    `⚡ Pix: ${brl(st.byMethod['Pix'])} | 💵 Dinheiro: ${brl(st.byMethod['Dinheiro'])} | 📱 99: ${brl(st.byMethod['App 99'])}`
+  ];
+
+  if (topIn.length) {
+    lines.push('', '🟢 *Ganhos por categoria:*', ...topIn);
+  }
+  if (topOut.length) {
+    lines.push('', '🔴 *Gastos por categoria:*', ...topOut);
+  }
+
+  const msg = lines.filter((l) => l !== '').join('\n');
+  try {
+    await navigator.clipboard.writeText(msg);
+    showToast('Relatório copiado! Cole no WhatsApp.');
+  } catch (e) {
+    window.prompt('Copie o relatório abaixo:', msg);
   }
 }
 
@@ -773,15 +1194,57 @@ function bindEvents() {
     });
   });
 
-  // Summary period toggle
+  // Summary period toggle (Dia, Semana, Mês, Ano)
   document.querySelectorAll('.period-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       summaryPeriod = btn.getAttribute('data-period');
+      summaryOffset = 0;
+      reportShowAllTx = false;
       document.querySelectorAll('.period-btn').forEach((b) => {
         b.classList.toggle('active', b.getAttribute('data-period') === summaryPeriod);
       });
       renderResumo();
     });
+  });
+
+  document.getElementById('btn-period-prev').addEventListener('click', () => {
+    summaryOffset -= 1;
+    reportShowAllTx = false;
+    renderResumo();
+  });
+
+  document.getElementById('btn-period-next').addEventListener('click', () => {
+    if (summaryOffset < 0) {
+      summaryOffset += 1;
+      reportShowAllTx = false;
+      renderResumo();
+    }
+  });
+
+  document.getElementById('btn-period-current').addEventListener('click', () => {
+    summaryOffset = 0;
+    reportShowAllTx = false;
+    renderResumo();
+  });
+
+  document.querySelectorAll('.report-filter-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      reportTxFilter = btn.getAttribute('data-report-filter');
+      reportShowAllTx = false;
+      document.querySelectorAll('.report-filter-btn').forEach((b) => {
+        b.classList.toggle('active', b.getAttribute('data-report-filter') === reportTxFilter);
+      });
+      renderResumo();
+    });
+  });
+
+  document.getElementById('btn-report-show-all').addEventListener('click', () => {
+    reportShowAllTx = true;
+    renderResumo();
+  });
+
+  document.getElementById('btn-copy-report').addEventListener('click', () => {
+    copyPeriodReportWhatsApp();
   });
 
   // Theme toggle

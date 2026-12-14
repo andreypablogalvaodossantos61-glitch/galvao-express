@@ -1,4 +1,4 @@
-const CACHE_NAME = 'galvao-express-v8';
+const CACHE_NAME = 'galvao-express-v9';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -15,7 +15,13 @@ const APP_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_ASSETS))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(
+        APP_ASSETS.map((url) =>
+          cache.add(new Request(url, { cache: 'reload' })).catch(() => {})
+        )
+      )
+    )
   );
   self.skipWaiting();
 });
@@ -34,24 +40,40 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Não intercepta chamadas de API do Supabase
-  if (url.hostname.includes('supabase.co') || url.hostname.includes('jsdelivr.net')) {
+  // Não intercepta chamadas de API do Supabase ou CDN externas
+  if (url.origin !== self.location.origin || url.hostname.includes('supabase.co') || url.hostname.includes('jsdelivr.net')) {
     return;
   }
 
-  event.respondWith(
-    caches.match(req).then((cached) => {
-      const networkFetch = fetch(req)
-        .then((res) => {
-          if (res && res.status === 200 && res.type === 'basic') {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => cached);
+  // Imagens/ícones: cache primeiro com atualização em segundo plano
+  if (req.destination === 'image' || /\.(png|jpg|jpeg|svg|webp|ico)$/i.test(url.pathname)) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        const net = fetch(req)
+          .then((res) => {
+            if (res && res.status === 200) {
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+            }
+            return res;
+          })
+          .catch(() => cached);
+        return cached || net;
+      })
+    );
+    return;
+  }
 
-      return cached || networkFetch;
-    })
+  // HTML, CSS, JS e manifest: rede primeiro (atualiza o app instalado na hora), com fallback offline para o cache
+  event.respondWith(
+    fetch(req, { cache: 'no-cache' })
+      .then((res) => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
   );
 });
